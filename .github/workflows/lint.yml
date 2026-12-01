@@ -43,7 +43,7 @@ jobs:
           rustup component add rustfmt --toolchain "$NIGHTLY_VERSION"
 
       - name: Check formatting
-        uses: dprint/check@v2.5
+        uses: dprint/check@v2.6
 
   typos:
     runs-on: ubuntu-24.04
