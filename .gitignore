@@ -35,3 +35,4 @@ crowdin.yml
 
 # tests/ framework artifacts
 tests/src/slide/slides/slides.list.ts
+.direnv/

@@ -18,11 +18,12 @@ A stable DNS setup should answer three questions clearly:
 | Mode | Best fit | Advantages | Trade-offs |
 | --- | --- | --- | --- |
 | System / DNS disabled | Simple app-level proxying | Least invasive, easiest to debug | Depends on OS resolver behavior |
-| Real-IP / `redir-host` style | Conservative enhanced DNS | Applications receive real addresses | Domain identity can be harder to retain in transparent flows |
+| Real-IP (`normal`) | Conservative enhanced DNS | Applications receive real addresses | Domain identity can be harder to retain in transparent flows |
 | Fake-IP | TUN and domain-heavy routing | Preserves domain intent for later connection matching | Requires exclusions and careful DNS integration |
 
 Start with the system resolver or real-IP behavior when validating a new setup.
-Introduce Fake-IP only when the routing model benefits from it.
+The enabled resolver rejects `enhanced-mode: redir-host` and requires a
+nonempty `nameserver` list (`clash-lib/src/app/dns/config.rs`).
 
 ## Resolver Pipeline
 
@@ -77,6 +78,7 @@ dns:
   enable: true
   listen: 127.0.0.1:1053
   ipv6: false
+  nameserver: [1.1.1.1]
 ```
 
 During development, keep the listener on loopback. Binding DNS to a LAN or public

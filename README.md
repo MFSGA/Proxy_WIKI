@@ -6,21 +6,18 @@
 ## Chimera Ecosystem
 
 ```text
-Chimera Desktop
-       ↕
-Chimera Client (Rust client core)
-       ↕ VLESS / REALITY
-Chimera Proxy Server (Rust server core)
-       ↕
-AChimera · Proxy Wiki
+Chimera Desktop (+ optional Chimera_Service) or AChimera
+       | manages a local core
+Chimera Client
+       | e.g. VLESS over REALITY
+Chimera Proxy Server
 ```
 
 - [Chimera](https://github.com/MFSGA/Chimera) — desktop application
 - [Chimera Client](https://github.com/MFSGA/Chimera_Client) — Rust client core
-- [Chimera Proxy Server](https://github.com/MFSGA/Chimera_Service) — Rust server
-  core
-- [AChimera](https://github.com/MFSGA/AChimera) — Android client (when
-  available)
+- [Chimera Proxy Server](https://github.com/MFSGA/Chimera_Server) — Rust server core
+- [Chimera Service](https://github.com/MFSGA/Chimera_Service) — privileged local helper
+- [AChimera](https://github.com/MFSGA/AChimera) — Android client
 
 Proxy Wiki collects documentation and notes for the Chimera proxy stack,
 covering `chimera_client`, `Chimera`, and `chimera_server` plus quick references
@@ -30,8 +27,8 @@ exported as a static site.
 
 ## At a glance
 
-- Components: `chimera_client` (Clash-style client), `Chimera` (high-performance
-  ingress), `chimera_server` (shared protocol/crypto/config library).
+- Components: `chimera_client` (Clash-style client), `Chimera` (desktop
+  application), `Chimera_Server` (remote proxy server).
 - Topology: typical client-to-ingress deployments, routing, and observability
   approaches.
 - Protocol deep dives: wire formats, state machines, packet-capture views, and

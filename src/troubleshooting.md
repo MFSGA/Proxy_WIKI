@@ -60,7 +60,7 @@ For `Chimera_Server`, the current CLI has a validation-only mode:
 cargo run --package chimera_server_app -- --config path/to/config.json5 --check
 ```
 
-A successful check exits without starting the server. Validation can catch unsupported fields such as Server gRPC `multiMode`, HTTPUpgrade `acceptProxyProtocol`/`ed`, unsupported XHTTP fields, non-zero REALITY `xver`, and other builder-level restrictions before any packet is sent.
+A successful check exits without starting the server. Examples of validation failures include XHTTP `stream-one` combined with `downloadSettings` and non-zero REALITY `xver`. A successful check does not exercise the transport handshake.
 
 For `Chimera_Client`, distinguish these cases:
 
@@ -173,7 +173,7 @@ hysteria
 ws
 ```
 
-These are not all part of the default feature set. A valid profile can therefore fail during handler construction when the distributed/local binary was built without the required feature.
+All five are included in the default `clash-bin` standard set, but custom builds may omit them. A valid profile can therefore fail during handler construction when the distributed/local binary was built without the required feature.
 
 Client outbound-manager logs identify failures such as:
 
@@ -364,7 +364,7 @@ Check these independently:
 
 1. Is `chimera-service` installed/running?
 2. Can the desktop query `/status` through the local IPC client?
-3. Does `/core/start` receive the intended `CoreType` and generated config path?
+3. For V2, does the applied revision match the submitted operation? For file-based `/core/start`, check core type and config path.
 4. Can the service account read the config and execute the selected core?
 5. Does the managed core itself start its listeners?
 

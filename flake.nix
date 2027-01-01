@@ -9,6 +9,7 @@
       pkgs = import nixpkgs { inherit system; };
       pythonWithYapf = pkgs.python3.withPackages (pythonPackages: [
         pythonPackages.yapf
+        pythonPackages.pyyaml
       ]);
       mkPwCommand = name: text:
         pkgs.writeShellScriptBin name ''

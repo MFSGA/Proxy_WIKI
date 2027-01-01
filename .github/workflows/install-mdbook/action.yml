@@ -12,25 +12,7 @@ runs:
       run: cargo xtask install-tools --binstall
       shell: bash
 
-    - name: Install mdbook-pandoc dependencies
+    - name: Install rendered example validator
       uses: ./.github/workflows/apt-get-install
       with:
-        packages: >
-          fonts-noto
-          fonts-noto-cjk
-          fonts-noto-color-emoji
-          fonts-noto-extra
-          fonts-symbola
-          librsvg2-bin
-          texlive
-          texlive-fonts-recommended
-          texlive-lang-arabic
-          texlive-lang-cjk
-          texlive-lang-japanese
-          texlive-luatex
-
-    - name: Install mdbook-pandoc
-      run: |
-        curl -LsSf https://github.com/jgm/pandoc/releases/download/3.7.0.1/pandoc-3.7.0.1-linux-amd64.tar.gz | tar zxf -
-        echo "$PWD/pandoc-3.7.0.1/bin" >> $GITHUB_PATH
-      shell: bash
+        packages: python3-yaml

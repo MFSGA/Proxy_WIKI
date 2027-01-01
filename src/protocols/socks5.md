@@ -387,9 +387,9 @@ control plane and moved more functionality into the protocol itself.
 A local `chimera_client`-style profile can start with:
 
 ```yaml
-bind_address: "127.0.0.1"
-allow_lan: false
-socks_port: 7891
+bind-address: "127.0.0.1"
+allow-lan: false
+socks-port: 7891
 ```
 
 An application can then use:

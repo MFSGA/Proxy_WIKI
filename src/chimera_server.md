@@ -106,21 +106,19 @@ One of the most useful properties of the current server is that unsupported
 compatibility fields are often rejected deliberately instead of silently
 ignored. The Wiki should preserve these boundaries.
 
-Current source includes explicit rejections or unimplemented paths such as:
+The following boundaries depend on the selected listener or wrapper:
 
 | Area | Current boundary |
 | --- | --- |
-| SOCKS | `settings.ip` is not supported yet. |
-| SOCKS | `settings.userLevel` is not supported yet. |
+| SOCKS vs mixed | SOCKS parses `settings.ip` and `userLevel`; the mixed builder restricts these fields. |
 | Trojan fallback | Unsupported fallback types and Unix-socket destinations are rejected. |
 | VLESS fallback | Unsupported fallback types and Unix-socket destinations are rejected. |
-| XHTTP | `headers` and several additional Xray fields are rejected when unsupported. |
-| XHTTP | `downloadSettings` is not supported yet. |
-| gRPC transport | `grpcSettings.multiMode` is not supported yet. |
-| HTTPUpgrade | `acceptProxyProtocol` and `ed` are not supported yet. |
+| XHTTP | Use `host`, not a Host entry in `headers`. `downloadSettings` conflicts with `stream-one`. |
+| gRPC transport | The request path selects Tun or TunMulti framing. |
+| HTTPUpgrade | `acceptProxyProtocol` is passed to the wrapper; inbound `ed` is ignored. |
 | REALITY | `xver` values other than `0` are not supported yet. |
-| Shadowsocks | `xchacha20-poly1305` is not supported yet. |
-| VLESS Vision | Vision direct mode is not implemented yet. |
+| Shadowsocks | Classic `xchacha20-poly1305` is accepted; the 2022 variant is rejected. |
+| VLESS Vision | `vision_stream.rs` rejects Direct on padded reads; do not generalize to `tls_vision.rs`. |
 | UDP outbound proxying | Some outbound protocol selections, including VMess in the inspected path, are rejected as unsupported. |
 
 These restrictions are more precise than saying “Xray compatible”. When a
@@ -206,6 +204,36 @@ a capability list. Current examples include:
 
 When describing a combination as interoperable, link the claim to one of these
 concrete tests or add a new test first.
+
+## Outbound Selection by Network
+
+An inbound authenticates a request; it does not select a matching outbound
+protocol by name. In `chimera_server_lib/src/outbound/routing.rs`, checked
+selection feeds `classify_selected_outbound`. A selection error is different
+from a successful selection that returns no outbound. Only the latter enters
+the untagged Freedom branch of this classifier.
+
+| Selected protocol | TCP action | UDP action |
+| --- | --- | --- |
+| `freedom` | Direct with compiled settings | Direct with compiled settings |
+| `blackhole` | Block | Block |
+| `socks` | SOCKS connector | Unsupported in this classifier |
+| `vless`, `trojan` | Corresponding proxy action | Corresponding proxy action |
+| `vless-reverse` | Reverse route with the feature enabled | Same feature gate |
+| Other names, including `vmess` | Invalid input | Invalid input |
+
+A route action does not guarantee that the requested transport, credentials
+or destination policy will work. For example, when TCP succeeds through a
+SOCKS outbound but UDP fails, check the selected tag and network before
+changing the inbound. An unsupported selection is not retried as direct.
+
+The following tests in `chimera_server_lib/src/outbound/tests.rs` cover
+different parts of that decision:
+
+- `direct_outbound_rejects_unsupported_protocol`: negative selection case.
+- `routed_tcp_connection_uses_socks_outbound_and_preserves_domain`: routed TCP.
+- `vless_udp_outbound_uses_xray_udp_command_and_packet_framing`: UDP framing.
+- `trojan_udp_outbound_roundtrips_raw_transport_and_preserves_domain`: UDP relay.
 
 ## Control Plane and Observability
 

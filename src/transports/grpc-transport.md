@@ -30,15 +30,15 @@ A successful HTTP/gRPC exchange only proves the transport wrapper. The inner pro
 
 The current Server activates this transport when `streamSettings.network` is `grpc` and the `grpc_transport` Cargo feature is compiled.
 
-`grpcSettings` is required. The current builder normalizes `serviceName` by trimming surrounding `/` characters and whitespace. If the resulting name is empty, configuration is rejected.
-
-The default service name is:
+The builder defaults missing settings and uses an empty string for an absent
+`serviceName`. A leading slash selects custom path parsing, not trimming.
+For example, explicitly set the service name to:
 
 ```text
 GunService
 ```
 
-The effective request path is then:
+The single-Hunk request path is then:
 
 ```text
 /GunService/Tun
@@ -64,8 +64,9 @@ The parsed configuration structure contains fields such as:
 
 Current runtime behavior is more limited than the parsed shape:
 
-- `multiMode = true` is explicitly rejected;
-- `authority`, `idleTimeout`, `healthCheckTimeout`, `permitWithoutStream`, and `initialWindowsSize` are currently parsed but not applied by the transport builder;
+- the inbound accepts `multiMode`; the request path selects framing;
+- `idleTimeout` and `healthCheckTimeout` feed HTTP/2 keepalive;
+- the inbound builder ignores `authority`, `permitWithoutStream` and `initialWindowsSize`;
 - `serviceName` is active runtime behavior.
 
 These fields should therefore not all be labeled equally as implemented.
@@ -84,20 +85,10 @@ For TLS, certificate and private key material are required. The transport builde
 
 ## HTTP Request Requirements
 
-The current request handler accepts a request only when all three conditions hold:
-
-1. method is `POST`;
-2. URI path is exactly `/<serviceName>/Tun`;
-3. `Content-Type` begins with `application/grpc`.
-
-A request that fails these checks receives an HTTP 200 response carrying:
-
-```text
-grpc-status: 12
-grpc-message: unimplemented gRPC method
-```
-
-This is gRPC's error model: the HTTP status can remain 200 while the gRPC status reports the application/transport error.
+Send a `POST` with a gRPC content type to the configured Tun or TunMulti path.
+`transport/grpc/request.rs` also checks metadata, encoding and deadlines.
+Inspect both HTTP and gRPC status: an unknown RPC can return gRPC status 12,
+while an invalid method or content type has a separate error response.
 
 ## gRPC Message Envelope
 
@@ -145,7 +136,8 @@ followed by a protobuf varint length and then the raw data bytes:
 0a | VARINT(data_len) | data[data_len]
 ```
 
-The current decoder rejects messages that do not begin with field 1 tag `0x0a`, contain an invalid varint, or truncate the declared payload.
+This is the canonical encoding, not a required first tag. The decoder handles
+unknown protobuf fields and waits for complete frames before decoding.
 
 ## Full Upload Wire Shape
 
@@ -210,11 +202,11 @@ grpc-encoding: identity
 grpc-accept-encoding: identity
 ```
 
-## Single-stream Model
+## RPC Framing
 
-The current Server rejects `grpcSettings.multiMode = true`. The implemented path maps one accepted gRPC request to one logical duplex byte stream and one inner proxy handler invocation.
-
-Do not infer Xray gRPC multi-mode parity from HTTP/2's own multiplexing capability. HTTP/2 can multiplex requests at the transport layer, but the currently implemented Chimera configuration/runtime model deliberately supports the single-stream gRPC mode documented here.
+For ordinary service names, `Tun` carries Hunk and `TunMulti` carries
+MultiHunk with repeated data fields. Both feed one duplex stream per RPC.
+HTTP/2 multiplexing of separate requests is independent of this choice.
 
 ## Flow Control
 
@@ -274,7 +266,7 @@ An HTTP/2 DATA frame is not equivalent to one proxy packet, and one Hunk message
 The strongest current transport-level interoperability evidence is:
 
 - `chimera_server_app/tests/xray_client_proxy_e2e.rs` → `xray_client_can_proxy_tcp_through_chimera_grpc`, which starts Xray as the VLESS/gRPC client and Chimera as the server;
-- `chimera_server_lib/src/beginning/grpc_transport.rs` unit tests for Hunk round-trip encoding and incomplete-frame buffering.
+- `chimera_grpc_wire/src/tests.rs` unit tests for Hunk round-trip encoding and incomplete-frame buffering.
 
 Do **not** use `grpc_all_interfaces_e2e.rs`, `grpc_external_integration.rs`, or `grpc_xray_compat_e2e.rs` as evidence for this proxy transport. Those files test the Server's Xray-compatible **management gRPC API**, which is a different control-plane subsystem despite sharing the word “gRPC”.
 
@@ -306,23 +298,23 @@ Check layers in this order:
 1. TCP reachability;
 2. TLS or REALITY handshake if configured;
 3. HTTP/2 negotiation, especially `h2` ALPN for TLS;
-4. exact `POST /<serviceName>/Tun` path;
+4. configured Tun or TunMulti POST path;
 5. `Content-Type: application/grpc`;
 6. compressed flag `0` and gRPC message length;
 7. protobuf field 1 (`0x0a`) and varint length;
 8. inner proxy authentication/destination;
 9. target connection.
 
-A `grpc-status: 12` response usually points to method/path/content-type mismatch, while successful gRPC transport followed by no proxy traffic points lower in the inner protocol stack.
+A `grpc-status: 12` response usually points to an unknown RPC or unsupported encoding, while successful gRPC transport followed by no proxy traffic points lower in the inner protocol stack.
 
 ## Source Anchors
 
 Current Chimera behavior in this chapter is grounded in:
 
-- `Chimera_Server/chimera_server_lib/src/beginning/grpc_transport.rs`;
+- `Chimera_Server/chimera_server_lib/src/transport/grpc.rs`;
 - `Chimera_Server/chimera_server_lib/src/config/mod.rs`;
 - `Chimera_Server/chimera_server_lib/src/config/server_config/builder/mod.rs`;
 - `Chimera_Server/chimera_server_app/tests/xray_client_proxy_e2e.rs`;
-- `Chimera_Server/chimera_server_lib/src/beginning/grpc_transport.rs` test module.
+- `Chimera_Server/chimera_grpc_wire/src/tests.rs` test module.
 
 For portable behavior, compare against the current Xray gRPC transport definition and the peer implementation used in deployment; the Server's parsed configuration surface is broader than its currently active runtime settings.

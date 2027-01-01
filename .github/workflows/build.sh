@@ -1,53 +1,18 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Usage: build.sh <book-lang> <dest-dir>
-#
-# Build the book as of the date specified in the
-# POT-Creation-Date header of po/$book_lang.po. The output can be
-# found in $dest_dir.
-#
-# The src/ and third_party/ directories are left in a dirty state so
-# you can run `mdbook test` and other commands afterwards.
-#
-# See also TRANSLATIONS.md.
-
 book_lang=${1:?"Usage: $0 <book-lang> <dest-dir>"}
 dest_dir=${2:?"Usage: $0 <book-lang> <dest-dir>"}
 
-if [ "$book_lang" = "en" ]; then
-    echo "::group::Building English book"
-else
-    pot_creation_date=$(grep --max-count 1 '^"POT-Creation-Date:' "po/$book_lang.po" | sed -E 's/".*: (.*)\\n"/\1/')
-    pot_creation_date=${pot_creation_date:-now}
-    echo "::group::Building $book_lang translation as of $pot_creation_date"
-
-    # Back-date the sources to POT-Creation-Date. The content lives in two
-    # directories:
-    # todo: re-add third_party/ when we have translations there
-    rm -r src/ third_party/
-    # todo
-    git restore --source "$(git rev-list -n 1 --before "$pot_creation_date" @)" src/ third_party/ book.toml
-    # git restore --source "$(git rev-list -n 1 --before "$pot_creation_date" @)" src/ book.toml
-    # Set language and adjust site URL. Clear the redirects since they are
-    # in sync with the source files, not the translation.
-    export MDBOOK_BOOK__LANGUAGE=$book_lang
-    export MDBOOK_OUTPUT__HTML__SITE_URL=/Proxy_WIKI/$book_lang/
-    export MDBOOK_OUTPUT__HTML__REDIRECT='{}'
-
-    # Include language-specific Pandoc configuration
-    if [ -f ".github/pandoc/$book_lang.yaml" ]; then
-        export MDBOOK_OUTPUT__PANDOC__PROFILE__PDF__DEFAULTS=".github/pandoc/$book_lang.yaml"
-    fi
+# Keep every language on the same revision. Gettext falls back to English.
+if [[ "$book_lang" != en && ! -f "po/$book_lang.po" ]]; then
+    echo "Missing translation: $book_lang" >&2
+    exit 1
+fi
+export MDBOOK_BOOK__LANGUAGE="$book_lang"
+if [[ "$book_lang" != en ]]; then
+    export MDBOOK_OUTPUT__HTML__SITE_URL="/Proxy_WIKI/$book_lang/"
 fi
 
-# Enable mdbook-pandoc to build a PDF version of the book
-export MDBOOK_OUTPUT__PANDOC__DISABLED=false
-
 mdbook build -d "$dest_dir"
-
-# todo: publish PDF and exerciser artifacts when those outputs are enabled.
-# mv "$dest_dir/pandoc/pdf/proxy-wiki.pdf" "$dest_dir/html/"
-# (cd "$dest_dir/exerciser" && zip --recurse-paths ../html/proxy-wiki-exercises.zip proxy-wiki-exercises/)
-
-echo "::endgroup::"
+python3 scripts/check-book.py "$dest_dir/html"

@@ -36,7 +36,7 @@ streamSettings.network = "httpupgrade"
 
 and the binary was built with the `httpupgrade` Cargo feature.
 
-`httpupgradeSettings` is required. The current parsed fields include:
+Missing `httpupgradeSettings` uses builder defaults. The current parsed fields include:
 
 - `host`;
 - `path`;
@@ -66,7 +66,7 @@ because only `/upgrade` is compared.
 
 ### `host`
 
-`host` is optional. When configured, it is trimmed and lowercased. The inbound validates the HTTP `Host` header against that value.
+`host` is optional. When configured, it is lowercased. The inbound validates the HTTP `Host` header against that value.
 
 A normal `host:port` request header can match a configured bare hostname. Host validation is therefore about the host identity, not strict textual equality with a client-side port suffix.
 
@@ -76,18 +76,10 @@ Custom header configuration is parsed but is not used by the current Server inbo
 
 Do not document arbitrary `header` entries as Server-side validation rules.
 
-### Explicitly Rejected Fields
+### PROXY Protocol and Early Data
 
-The current builder rejects:
-
-```text
-acceptProxyProtocol = true
-ed != 0
-```
-
-with explicit configuration errors.
-
-Therefore these fields are neither silently ignored nor partially implemented in the current Server path.
+The builder forwards `acceptProxyProtocol` but ignores inbound `ed`.
+Wait for `101` before sending protocol bytes; see the buffering note below.
 
 ## Handshake Request
 
@@ -99,8 +91,7 @@ The current handler reads one HTTP header block terminated by:
 
 and requires all of the following:
 
-- request method `GET`;
-- version exactly `HTTP/1.1`;
+- a syntactically valid request line (typically `GET` and `HTTP/1.1`);
 - request path matching the configured normalized path;
 - optional `Host` matching when configured;
 - `Connection: Upgrade`;
@@ -159,23 +150,16 @@ HTTP 101 response headers
 
 This distinction is essential in packet captures. Seeing `Upgrade: websocket` does not mean a WebSocket decoder should be applied to subsequent bytes.
 
-## Preserving Early Inner-protocol Bytes
+## Early Inner-protocol Bytes
 
-The current unit test deliberately sends bytes immediately after the HTTP header terminator:
-
-```text
-...\r\n\r\nprotocol
-```
-
-After the upgrade completes, the inner handler reads exactly those bytes as the beginning of its protocol stream.
-
-That proves the wrapper must not discard or reinterpret bytes that arrive in the same TCP receive sequence after the HTTP headers.
-
-For layered protocols, those first preserved bytes may be an authentication header, UUID/request header, or another transport/protocol preface.
+`handler/httpupgrade/tests.rs::drops_buffered_first_protocol_bytes_like_xray_v26_2_6`
+checks that bytes already read beyond the header terminator are discarded.
+Sending inner protocol data before receiving `101` can therefore lose the
+start of the handshake. This depends on buffering, not TCP packet boundaries.
 
 ## Header Size Limit
 
-The current Server reads the HTTP header one byte at a time until either:
+The current Server reads the HTTP header in chunks until either:
 
 - `\r\n\r\n` is found; or
 - the accumulated header reaches 12 KiB.
@@ -192,13 +176,13 @@ This is a runtime resource bound and should be considered when migrating configu
 
 ## Handshake Timeout
 
-The current HTTPUpgrade handshake must complete within:
+The request header must be read within:
 
 ```text
 4 seconds
 ```
 
-The timeout covers reading and validating the HTTP header preface. Once the `101` response is sent and the inner stream is handed off, normal inner-protocol and TCP timeouts apply instead.
+The timeout covers reading the HTTP header preface. Once the `101` response is sent and the inner stream is handed off, normal inner-protocol and TCP timeouts apply instead.
 
 The 4-second value is a current Chimera implementation policy, not an HTTPUpgrade wire field.
 
@@ -212,9 +196,8 @@ METHOD TARGET VERSION
 
 Missing components or extra request-line components are rejected.
 
-Header lines without a colon are ignored by the current parser rather than causing the entire request to fail. Recognized headers are stored by lowercased name; later duplicate names overwrite earlier values in the current map-based representation.
-
-The header block itself must be valid UTF-8 for the current parser.
+Malformed header lines can fail parsing. The parser validates header names
+and values separately; do not assume duplicate fields overwrite earlier ones.
 
 ## Host Matching
 
@@ -278,8 +261,7 @@ The current handler can reject before upgrade for reasons including:
 - timeout;
 - header size limit;
 - invalid UTF-8/header parsing;
-- non-GET method;
-- non-HTTP/1.1 version;
+- malformed request line;
 - path mismatch;
 - host mismatch;
 - missing/incorrect `Connection: Upgrade`;
@@ -359,7 +341,7 @@ Therefore a `Chimera_Server` HTTPUpgrade listener currently needs another compat
 
 The current evidence has two layers:
 
-- `handler/httpupgrade.rs` unit coverage verifies that a valid upgrade succeeds, first inner-protocol bytes immediately following the HTTP headers are preserved, and an incorrect path is rejected;
+- `handler/httpupgrade/tests.rs` verifies that a valid upgrade succeeds, buffered early bytes are discarded, and an incorrect path is rejected;
 - `chimera_server_app/tests/xray_client_proxy_e2e.rs` → `xray_client_can_proxy_tcp_through_chimera_httpupgrade` starts Xray as a VLESS/HTTPUpgrade client and Chimera as the server, providing external interoperability evidence.
 
 The external test is marked ignored because it launches both binaries and is intended for the explicit E2E suite rather than the default fast unit-test path.
@@ -368,7 +350,7 @@ The external test is marked ignored because it launches both binaries and is int
 
 - `Host` and `path` are routing/camouflage checks, not cryptographic authentication.
 - Internet-facing deployments should use an appropriate outer security layer where confidentiality and peer authentication are required.
-- Do not expose `acceptProxyProtocol` or `ed` as supported merely because they are present in the parsed Xray-compatible configuration structure; current Server rejects them.
+- Only accept PROXY metadata from trusted upstreams. Inbound `ed` does not guarantee early-data delivery.
 - The 12 KiB header limit and 4-second timeout are useful resource bounds and should not be weakened casually.
 - Because bytes after `101` are raw, security tools that assume WebSocket framing can produce misleading results.
 

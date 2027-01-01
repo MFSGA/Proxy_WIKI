@@ -33,7 +33,7 @@ not sit in series.
 
 | Component | Runtime role | Primary source anchors |
 | --- | --- | --- |
-| `Chimera` | Desktop control plane: profile/runtime generation, core selection and update, foreground process management, service-mode IPC, system integration. | `backend/tauri/src/config`, `backend/tauri/src/core/clash`, `backend/tauri/src/core/service` |
+| `Chimera` | Desktop control plane: profile/runtime generation, core selection and update, foreground process management, service-mode IPC, system integration. | `backend/chimera-core/src/actor_v2/endpoint.rs`, `backend/chimera-profile-transform/src/runtime_builder.rs`, `backend/chimera-runtime` |
 | `Chimera_Client` | Clash-family client core: local listeners, DNS, rules, TUN/transparent paths, outbound proxy handlers, controller APIs. | `clash-lib/src/config`, `clash-lib/src/app`, `clash-lib/src/proxy` |
 | `AChimera` | Android control/platform layer: `VpnService`, TUN ownership, profile lifecycle, UniFFI bridge, controller-backed traffic/memory/connection UI. | `app/src/main/java/rs/chimera/android/backend`, `service/TunService.kt`, `ffi` |
 | `Chimera_Server` | Server/inbound core: Xray-oriented config validation, listeners/transports/security wrappers, inbound protocol handlers, forwarding/runtime/traffic state. | `chimera_server_lib/src/config`, `beginning`, `handler`, `reality` |

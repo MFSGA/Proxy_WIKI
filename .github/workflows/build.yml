@@ -64,21 +64,16 @@ jobs:
         language: ${{ fromJSON(needs.find-languages.outputs.languages) }}
       fail-fast: false
     env:
-      # Opt-in for checking links in translations - add the language below.
-      LINK_CHECKED_LANGUAGES: '["en", "fa"]'
+      BOOK_LANG: ${{ matrix.language }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-        with:
-          fetch-depth: 0 # We need the full history for build.sh below.
 
       - name: Update Rust
         run: rustup update
 
       - name: Setup Rust cache
         uses: ./.github/workflows/setup-rust-cache
-        with:
-          key: ${{ contains(fromJSON(env.LINK_CHECKED_LANGUAGES), matrix.language) }}
 
       - name: Install dependencies
         uses: ./.github/workflows/apt-get-install
@@ -90,7 +85,7 @@ jobs:
 
       - name: Test format of ${{ matrix.language }} translation
         if: matrix.language != 'en'
-        run: msgfmt --statistics -o /dev/null po/${{ matrix.language }}.po
+        run: msgfmt --statistics -o /dev/null "po/$BOOK_LANG.po"
 
       - name: Test extracting English strings
         if: matrix.language == 'en'
@@ -100,7 +95,7 @@ jobs:
 
       - name: Build ${{ matrix.language }} translation
         run: |
-          bash .github/workflows/build.sh ${{ matrix.language }} book/proxy-wiki-${{ matrix.language }}
+          bash .github/workflows/build.sh "$BOOK_LANG" "book/proxy-wiki-$BOOK_LANG"
 
       # Upload the book now to retain it in case mdbook test fails.
       - name: Upload book
@@ -137,6 +132,7 @@ jobs:
         run: .\scripts\dev.ps1 rust-test
 
   po-diff:
+    if: github.event_name == 'pull_request'
     name: Translation diff
     runs-on: ubuntu-24.04
     steps:

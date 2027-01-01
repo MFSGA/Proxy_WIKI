@@ -41,7 +41,7 @@ The following tests live in `Chimera_Client/clash-lib/tests`.
 | Shadowsocks UDP isolation | Multiple logical clients/sessions | `integration_test_shadowsocks_udp_session_isolation` | UDP session state remains isolated. |
 | Direct UDP multi-target | Local UDP path → direct | `direct_udp_integration_tests.rs::ref_compat_udp_one_client_preserves_multiple_destinations` | Direct UDP preserves per-datagram destinations. |
 | Direct UDP client isolation | Multiple clients → direct UDP | `ref_compat_udp_sessions_are_isolated_by_client` | Session keys distinguish client state. |
-| TUN + Fake-IP | TUN/Fake-IP → direct and SOCKS-style proxy path → real network targets | `tun_fake_ip_real_tests.rs::tun_fake_ip_routes_direct_and_proxy_with_real_network` | TUN/Fake-IP routing can drive both direct and proxied real network traffic. |
+| TUN + Fake-IP | TUN/Fake-IP → direct and SOCKS-style proxy path → real network targets | `tun_fake_ip_real_tests.rs::tun_fake_ip_answers_without_upstream_and_routes_direct_and_proxy` | TUN/Fake-IP routing can drive both direct and proxied real network traffic. |
 | DNS listener | Real UDP/TCP DNS queries → Client DNS listener | `dns_real_traffic_tests.rs` | DNS listener handles real UDP/TCP query traffic and concurrency. |
 
 These are primarily **self-integration** or real-network integration tests. They do not prove compatibility with Xray for AnyTLS or Shadowsocks Server behavior.
@@ -145,7 +145,7 @@ These cases are ignored explicit E2E tests because they launch both Chimera and 
 
 The repository contains two unrelated features that both use gRPC terminology:
 
-1. **proxy gRPC transport** — `beginning/grpc_transport.rs`, which wraps an inner proxy byte stream as Xray-style Hunk messages;
+1. **proxy gRPC transport** — `transport/grpc.rs`, which wraps an inner proxy byte stream as Xray-style Hunk messages;
 2. **management gRPC API** — Xray-compatible control-plane services for stats, handlers, routing, observatory, and related operations.
 
 Use these evidence anchors correctly:
@@ -153,7 +153,7 @@ Use these evidence anchors correctly:
 | Test | What it proves |
 | --- | --- |
 | `xray_client_proxy_e2e.rs::xray_client_can_proxy_tcp_through_chimera_grpc` | Proxy **transport** interoperability. |
-| `beginning/grpc_transport.rs` unit tests | Hunk codec/incomplete-buffer behavior. |
+| `chimera_grpc_wire/src/tests.rs` unit tests | Hunk codec/incomplete-buffer behavior. |
 | `grpc_all_interfaces_e2e.rs` | Management API behavior across many exposed interfaces. |
 | `grpc_external_integration.rs` | External management API process integration. |
 | `grpc_xray_compat_e2e.rs` | Management API behavioral comparison with Xray, including generated reports. |
@@ -222,8 +222,8 @@ Absence from this list does not necessarily mean a feature is broken. It means t
 From `Chimera_Client`, focused protocol integration tests can be run with commands such as:
 
 ```bash
-cargo test -p clash-lib --test anytls_integration_tests
-cargo test -p clash-lib --test shadowsocks_integration_tests
+cargo test -p clash-lib --features anytls --test anytls_integration_tests
+cargo test -p clash-lib --features shadowsocks --test shadowsocks_integration_tests
 ```
 
 From `Chimera_Server`, the explicit ignored E2E tier can be exercised with:

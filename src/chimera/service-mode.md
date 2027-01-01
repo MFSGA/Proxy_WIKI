@@ -37,13 +37,15 @@ The desktop-side integration lives primarily under:
 - `Chimera/backend/tauri/src/core/service/`,
 - `Chimera/backend/tauri/src/config/chimera/mod.rs`.
 
-The privileged service implementation lives in the `Chimera_Service`
-repository. Its IPC definitions and server routes are split between
-`chimera_ipc` and `chimera_service`.
+The desktop workspace pins `chimera-ipc` via `backend/Cargo.toml` to
+`backend/chimera-runtime/chimera_ipc`. Check routes in the same checkout
+under `crates/chimera-service-runtime/src/server/` before relying on an
+endpoint. A separate `Chimera_Service` checkout may be a different revision.
 
 ## Current IPC Surface
 
-The inspected service source exposes these core operations:
+The standalone `Chimera_Service` checkout exposes these operations under
+`chimera_service/src/server/routing/`:
 
 | Endpoint | Purpose |
 | --- | --- |
@@ -51,7 +53,7 @@ The inspected service source exposes these core operations:
 | `POST /core/start` | Start a selected core using a supplied config path. |
 | `POST /core/stop` | Stop the running core. |
 | `POST /core/restart` | Restart the managed core. |
-| `POST /network/set_dns` | Perform the supported privileged DNS operation on platforms where that path is implemented. |
+| `POST /network/set_dns` | Set DNS on the default hardware port on macOS; other platforms return HTTP 501 for a valid request. |
 
 The IPC crate also contains WebSocket event definitions and log-related API
 surfaces. Treat these as local control-plane interfaces, not as remote proxy
@@ -68,41 +70,45 @@ protocols.
 | Proxy protocol implementation | Selected core | Selected core |
 | GUI/controller role | Directly manages core | Sends requests and observes service/core state |
 
-The desktop still generates the runtime configuration in service mode. The
-service receives the core type and config path; it does not independently merge
-profiles or reinterpret proxy rules.
+## Two Service Contracts
 
-## Start Flow
+The standalone start handler passes `core_type` and `config_file` to the
+manager. A manager error returns HTTP 500; a successful call returns HTTP
+200. Check the service account's access to the file for this contract.
 
-At a high level, service-mode startup is:
+Desktop instead pins `backend/chimera-runtime` at `9267c866d3a0` in the
+[inspected checkout](../implementation-status.md). Its service registers
+both the earlier operations and a V2 interface. Trace
+`backend/chimera-core/src/actor_v2/endpoint.rs` on Desktop and
+`crates/chimera-service-runtime/src/server/routing/core/v2.rs` in the submodule:
 
-1. Chimera selects the configured core type.
-2. Chimera builds or refreshes the generated runtime configuration.
-3. The desktop converts its core selection into `chimera_utils::core::CoreType`.
-4. Chimera checks/uses the service IPC client.
-5. A `/core/start` request is sent with the core type and generated config path.
-6. `chimera-service` creates and supervises the child core process.
-7. Status/events are used to reflect the resulting runtime state back to the
-   desktop application.
+1. Desktop builds a candidate. The V2 reconcile command carries inline UTF-8
+   configuration, core identity and optional digest, expected revision and
+   local controller settings. Invalid UTF-8 fails before submission.
+2. The endpoint submits a command with an operation ID. The manager compares
+   an expected applied revision, when supplied, with its actual revision.
+3. Desktop can wait by operation ID and query V2 status. A failed operation
+   query can yield no observation. Inspect the applied revision before retrying;
+   neither submission nor a missing response proves activation.
 
-The source also handles races where service/core status can change between a
-status check and a start request. Documentation should therefore avoid
-presenting service start as a single infallible toggle.
+Do not send inline configuration to logs. It can contain credentials as well
+as local addresses. For change classification, see
+[Clash Runtime Configuration](./runtime_config.md).
 
-## Restart and Configuration Changes
+## Controller Access and DNS
 
-A runtime setting can fall into one of three categories:
+The service IPC endpoint and the **managed core's controller** are separate.
+In the pinned runtime, `server/mod.rs::controller_access_for_host` uses
+Windows SIDs for named-pipe access. On Unix it looks up the `chimera` group
+and prepares `/var/run/nyanpasu-core`. Failure to prepare a usable path
+leaves managed controller access unavailable. The Unix access code in
+`server/controller_access.rs` sets directory mode `0750` and socket mode
+`0660`, with additional Linux desktop-user handling. These modes are not
+the permissions of every service IPC endpoint.
 
-- handled through the selected core's own controller/hot-reload path,
-- written into generated configuration and requiring core restart,
-- owned by Chimera or the OS and not part of core config at all.
-
-Service mode does not change this classification. It changes the restart path
-from direct process management to `/core/restart` or a stop/start sequence
-through the service.
-
-When documenting an individual setting, verify its actual update path before
-claiming that it is hot-reloadable.
+Both inspected versions of `server/routing/network.rs` gate the DNS setter
+on macOS. On NixOS a 501 response from this operation does not diagnose a
+broken proxy, a failed TUN setup or a dead service.
 
 ## Service Installation and Platform Managers
 
@@ -152,6 +158,6 @@ Useful source-level checks are:
 
 - confirm `/status` reports the expected core state,
 - exercise start/stop/restart through the same IPC client used by Chimera,
-- verify the generated config path exists and is readable by the service,
+- verify the V2 applied revision or, for file-based start, service file access,
 - verify the selected core executable matches the requested `CoreType`,
 - test privileged networking operations separately from proxy connectivity.

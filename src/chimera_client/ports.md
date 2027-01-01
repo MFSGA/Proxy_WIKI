@@ -34,18 +34,18 @@ SOCKS5 is the safest starting point when validating a new profile. It does not
 require route changes and is supported by a wide range of applications.
 
 ```yaml
-bind_address: "127.0.0.1"
-allow_lan: false
-socks_port: 7891
+bind-address: "127.0.0.1"
+allow-lan: false
+socks-port: 7891
 ```
 
 Use SOCKS5 first when you want to separate proxy-core behavior from operating
 system routing and DNS interception issues.
 
-The currently audited Client SOCKS inbound does **not** provide a complete UDP
-ASSOCIATE relay path: UDP requests on this local inbound currently return
-unsupported. Do not infer local SOCKS UDP support from the existence of SOCKS
-outbound UDP handling elsewhere in the codebase.
+SOCKS5 `UDP ASSOCIATE` starts over TCP. The Client binds a per-association
+UDP socket on an ephemeral port and returns its address to the requester.
+Keep the control connection open and send framed datagrams to that address,
+not to port 7891. See `clash-lib/src/proxy/socks/inbound/stream.rs`.
 
 ### HTTP Proxy
 
@@ -66,16 +66,17 @@ than managing separate HTTP and SOCKS ports.
 mixed-port: 7892
 ```
 
-The currently audited mixed listener is likewise a TCP-focused local entry for
-HTTP/SOCKS use; its UDP path is explicitly unsupported. Use the protocol/status
-matrix when a deployment requires local UDP ingress rather than assuming a
-mixed port provides SOCKS UDP parity.
+The mixed listener dispatches SOCKS5 to the same TCP handler, including
+`UDP ASSOCIATE`. Neither listener accepts raw UDP on its TCP listening port.
 
 ### Transparent Listeners
 
 `redir-port` and `tproxy-port` are intended for routing-level interception,
 primarily on Linux. They should not be treated as drop-in replacements for
 SOCKS5 or HTTP listeners.
+
+The default `clash-bin` build omits `redir` and `tproxy`. Without the
+corresponding feature, the converter warns and ignores the top-level port.
 
 Transparent proxying normally also requires:
 
@@ -100,6 +101,8 @@ external-controller: 127.0.0.1:9090
 dns:
   enable: true
   listen: 127.0.0.1:1053
+  nameserver:
+    - 1.1.1.1
 ```
 
 Do not expose the controller or DNS listener to a LAN or public interface unless
@@ -112,13 +115,13 @@ The following layout keeps all application-facing services local while making
 listener roles explicit:
 
 ```yaml
-bind_address: "127.0.0.1"
-allow_lan: false
+bind-address: "127.0.0.1"
+allow-lan: false
 
 port: 7890
-socks_port: 7891
-mixed_port: 7892
-external_controller: "127.0.0.1:9090"
+socks-port: 7891
+mixed-port: 7892
+external-controller: "127.0.0.1:9090"
 
 dns:
   enable: false
@@ -149,7 +152,7 @@ before debugging outbound protocols:
 2. Verify the application points to the correct listener type and port.
 3. Confirm the listener is bound to the expected address (`127.0.0.1`, LAN IP,
    or wildcard address).
-4. Check whether `allow_lan` or equivalent exposure settings block remote
+4. Check whether `allow-lan` or equivalent exposure settings block remote
    clients.
 5. Test with a minimal SOCKS5 or HTTP profile before enabling TUN, Redir, or
    TProxy.

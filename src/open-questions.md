@@ -4,6 +4,19 @@ This page tracks unresolved, source-verified documentation or implementation
 gaps. Remove an item when the source or tests answer it; do not keep historical
 TODOs merely because they once appeared in an older Wiki revision.
 
+## Decisions for the Maintainer
+
+- Which published Desktop and service versions should the IPC reference target?
+  Desktop resolves `chimera-ipc` from its runtime submodule; the sibling service
+  checkout is not evidence of the version installed alongside a release.
+- Which Server revision should be the release baseline? The inspected working
+  tree contains local changes. In particular, confirm whether the documented
+  HTTPUpgrade buffered-byte behavior and TunMulti handling apply to the
+  distributed binary. See [source snapshot](./implementation-status.md).
+- Which exact Xray build and test logs should anchor the interoperability
+  tables? Test names identify scenarios, not successful runs against a specific
+  release. Keep these claims separate until the artifacts are identified.
+
 ## Cross-Project Compatibility
 
 - Add and maintain a generated or semi-generated compatibility matrix that can
@@ -17,24 +30,18 @@ TODOs merely because they once appeared in an older Wiki revision.
 
 ## Chimera Desktop
 
-- Classify each runtime setting as hot-reloadable, restart-required, or
-  application/OS-owned by following its actual update path.
-- Document the profile/enhance pipeline in enough detail to show where generated
-  runtime YAML can differ between Mihomo, clash-rs, and Chimera Client.
-- Document failure handling for core download/update, generated-config
-  validation, foreground process startup, and service-mode startup.
-- Review `patch_clash_config` and adjacent IPC paths and document the concrete
-  controller/restart behavior they use today.
+- Which installed core versions should be covered by a live change matrix?
+  [Runtime classification](./chimera/runtime_config.md) describes the manager's
+  decision, not whether a particular installed executable accepts a patch.
 
 ## Chimera_Service
 
-- Document the local IPC transport/ACL model per operating system with exact
-  source-backed permission behavior.
-- Document which privileged network operations are implemented on each platform;
-  `/network/set_dns` must not be assumed portable merely because it exists in
-  the shared IPC API.
-- Add a compatibility note for desktop/service/shared-type version skew and the
-  expected failure behavior.
+- Which installers and operating systems should be tested for service access?
+  [Controller permissions](./chimera/service-mode.md) describe code paths,
+  not the group membership, SID grants or ownership on an installed machine.
+- Should a Desktop paired with a service lacking V2 require an upgrade or
+  remain supported through a legacy path? The standalone route list does not
+  establish the project's compatibility policy.
 
 ## AChimera
 
@@ -54,11 +61,9 @@ TODOs merely because they once appeared in an older Wiki revision.
 - Add a feature/build matrix to release documentation so users can determine
   whether `anytls`, `shadowsocks`, `trojan`, `hysteria`, and `ws` are compiled
   into a distributed binary.
-- Clarify the intended future status of VMess, TUIC, WireGuard, SSH, and gRPC
-  outbound support; these are not current variants of the inspected outbound
-  enum.
-- Document the unimplemented HTTP proxy-provider path if it remains exposed in
-  configuration or migration guidance.
+- Which distributed Client binaries should the reload examples target? Record
+  the executable version and build flags before treating source tests as
+  release acceptance evidence.
 
 ## Chimera_Server
 
@@ -66,11 +71,8 @@ TODOs merely because they once appeared in an older Wiki revision.
   `ServerConfig` validation, listener/transport selection, and handler code.
 - Convert explicit `not supported yet` builder/runtime errors into a maintained
   compatibility table and tests so documentation cannot silently drift.
-- Document current outbound/routing limitations separately from inbound
-  protocol support; for example, an inbound VMess implementation does not imply
-  a VMess outbound proxy path.
 - Expand XHTTP documentation with the exact list of accepted and rejected Xray
-  fields, including the current `downloadSettings` limitation.
+  fields, distinguishing inbound validation from outbound downlink selection.
 - Document VLESS Vision direct-mode limitations and the conditions exercised by
   the existing REALITY/Vision E2E matrix.
 
@@ -80,4 +82,3 @@ TODOs merely because they once appeared in an older Wiki revision.
   for interoperability claims when the corresponding upstream protocols change.
 - Add cross-links from each protocol page to its Client/Server implementation
   status and interoperability tests.
-

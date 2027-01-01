@@ -48,6 +48,20 @@ That script rebuilds the POT file, merges updated source strings into
   `msgfmt --check -o /tmp/translation.mo
   po/<lang>.po`.
 
+## CI and Publishing
+
+All languages use the checked-out Markdown revision. Untranslated messages
+fall back to English; the POT date does not select an older book. From the
+Nix shell, reproduce the rendered checks with:
+
+```shell
+bash .github/workflows/build.sh en book
+bash .github/workflows/build.sh zh-CN book/zh-CN
+```
+
+The checker needs Python 3 and PyYAML. It checks relative HTML chapter links,
+fragments and YAML/JSON syntax, not configuration semantics or external URLs.
+
 ## Previewing
 
 Preview the Chinese build:

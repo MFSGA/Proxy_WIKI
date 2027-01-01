@@ -158,8 +158,10 @@ See [gRPC Transport](../transports/grpc-transport.md) and [HTTPUpgrade Transport
 UDP mode is selected with:
 
 ```json
-"streamSettings": {
-  "network": "udp"
+{
+  "streamSettings": {
+    "network": "udp"
+  }
 }
 ```
 

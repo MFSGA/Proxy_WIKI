@@ -33,8 +33,9 @@ The current outbound configuration/runtime path contains:
 | `anytls` | `anytls` feature | AnyTLS outbound implementation; the same feature also exposes AnyTLS inbound code. |
 | `trojan` | `trojan` feature | Trojan outbound implementation. WebSocket wrapping additionally depends on `ws`. |
 | `hysteria2` | `hysteria` feature | QUIC/Hysteria 2 outbound implementation. |
+| `wireguard` | `wireguard` feature | WireGuard outbound registered by the outbound manager. |
 
-VMess, TUIC, WireGuard, and SSH are not variants of the current outbound enum.
+VMess, TUIC, and SSH are not variants of the current outbound enum.
 They must not be documented as current `Chimera_Client` outbound capabilities
 until a runtime path actually exists.
 
@@ -53,30 +54,18 @@ capability from remote outbounds:
 
 Known boundaries should be stated explicitly:
 
-- the current SOCKS inbound path reports UDP as unsupported,
-- the mixed inbound path reports UDP as unsupported,
+- SOCKS5 and mixed listeners handle `UDP ASSOCIATE` over TCP and allocate
+  a separate UDP socket, not a static UDP listener on the proxy port,
 - a protocol being implemented behind a Cargo feature does not mean it is
   present in the default binary.
 
 ## Default Build vs Optional Features
 
-The current default feature set enables:
-
-- `zero_copy`,
-- `tls`,
-- `aws-lc-rs`,
-- `tun`,
-- `port`,
-- `reality`,
-- `extended-health-check`.
-
-The following protocol/transport implementations are separate features:
-
-- `ws`,
-- `anytls`,
-- `shadowsocks`,
-- `trojan`,
-- `hysteria`.
+`clash-bin/Cargo.toml` enables `standard`, `aws-lc-rs` and `dashboard` by
+default. `standard` includes `shadowsocks`, `wireguard`, `trojan`, `anytls`,
+`ws`, `tls`, `hysteria`, `xhttp-h3`, `reality`, `vless-encryption`, `port`,
+`tun` and `extended-health-check`. `redir` and `tproxy` require separate
+features. Library defaults and packaged builds can differ.
 
 This distinction matters operationally. A profile can be syntactically valid
 for the project while a particular binary was built without the feature needed
@@ -97,6 +86,32 @@ Documentation should therefore distinguish:
 4. **Tested** — integration or interoperability tests exercise it.
 
 Do not infer level 3 or 4 from level 1.
+
+## Reload and Recovery
+
+A controller reload and a [desktop configuration change](./chimera/runtime_config.md)
+are different operations. For the Client's own file reload, trace
+`clash-lib/src/runtime/lifecycle.rs` and `clash-lib/tests/api_reload_tests.rs`.
+
+| Stage | What to check after failure |
+| --- | --- |
+| Parse candidate | A rejected file is not a new active configuration. Check the file path and parser error before investigating routing. |
+| Validate Fake-IP continuity | Changing enablement, address pools or TUN reservations can invalidate addresses already issued to applications. Keep these settings stable during reload. |
+| Prepare components and acquire network settings | Preparation errors leave the active runtime in place. Check the old listener before retrying. |
+| Activate network, controller and data plane | The runtime attempts recovery on failure. Failure to restore the network or API listener can cancel the runtime; check process state as well as the controller response. |
+
+For planned Fake-IP pool changes, allow outstanding answers and leases to
+expire or clear affected application DNS caches before restarting. A reload
+with an unchanged pool should retain ownership of existing mappings.
+
+To exercise the two cases from the Client workspace:
+
+```bash
+cargo test -p clash-lib --test api_reload_tests successful_same_range_reload_preserves_fake_ip_dns_owner
+cargo test -p clash-lib --test api_reload_tests fake_ip_range_change_reload_is_rejected_without_retiring_active_owner
+```
+
+These are local runtime tests, not evidence of external proxy interoperability.
 
 ## Architecture Overview
 

@@ -55,3 +55,15 @@ cargo xtask serve -l zh-CN
 ```shell
 cargo xtask build -l zh-CN
 ```
+## 构建与发布
+
+各语言使用同一份检出的 Markdown。未翻译的内容回退到英文，不按 POT 日期回退源码。
+在 Nix 开发环境中执行以下命令可复现 CI 检查：
+
+```shell
+bash .github/workflows/build.sh en book
+bash .github/workflows/build.sh zh-CN book/zh-CN
+```
+
+检查器依赖 Python 3 和 PyYAML，检查相对章节链接、页内锚点及 YAML、JSON
+语法，不验证外部网址或内核配置语义。

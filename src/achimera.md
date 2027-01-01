@@ -57,8 +57,8 @@ A normal Android VPN start follows this sequence:
    user has not granted it yet.
 3. `TunService` is started as the Android VPN service.
 4. The service resolves and validates the active profile path.
-5. Android creates the TUN interface and detaches the file descriptor used by
-   the Rust runtime.
+5. `TunService` establishes the interface and passes a detached duplicate
+   of the TUN descriptor to Rust, retaining the original on Android.
 6. The profile and runtime overrides are passed through the UniFFI bridge to the
    Chimera client core.
 7. The core starts its local listeners and networking runtime.

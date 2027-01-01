@@ -136,7 +136,7 @@ Matches the local/source port.
 
 ```yaml
 rules:
-  - SRC-PORT,60000-60100,DIRECT
+  - SRC-PORT,60000,DIRECT
 ```
 
 ### `PROCESS-NAME`
